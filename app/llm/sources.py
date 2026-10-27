@@ -1,24 +1,21 @@
+import json
+from functools import cache
 from pathlib import Path
 
 from app.core.exceptions import NotFoundError
 
+_PACKAGE_DIR = Path(__file__).resolve().parent
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _DSUD_FILES_DIR = _PROJECT_ROOT / "dsud_files"
 _DOCS_DIR = _PROJECT_ROOT / "docs"
 _TEMPLATE_PATH = _DOCS_DIR / "template_DSUD.md"
 _PROMPT_PATH = _DOCS_DIR / "indicator_prompt_DSUD.md"
+_INDICATOR_SOURCES_PATH = _PACKAGE_DIR / "indicator_sources.json"
 
-_INDICATOR_SOURCES: dict[str, list[str]] = {
-    "A.1.1.1": [
-        "organigrama-usvt.pdf.md",
-        "R075.pdf.md",
-        "R093.pdf.md",
-        "R094.pdf.md",
-        "USVT_CSUD_PO_001_ed_3_rev_4__26_09_2025.pdf.md",
-        "USVT_M059_ed_4_rev_0_07_11_25.pdf.md",
-        "USVT_M076_ed_4_rev_1_26_11_2024.pdf.md",
-    ],
-}
+
+@cache
+def _indicator_sources() -> dict[str, list[str]]:
+    return json.loads(_INDICATOR_SOURCES_PATH.read_text(encoding="utf-8"))
 
 
 def normalize_indicator_code(name: str) -> str:
@@ -51,7 +48,7 @@ def read_indicator_block(code: str) -> str:
 
 
 def read_indicator_sources(code: str) -> list[tuple[str, str]]:
-    filenames = _INDICATOR_SOURCES.get(code)
+    filenames = _indicator_sources().get(code)
     if not filenames:
         raise NotFoundError(f"No source documents mapped for {code}")
     documents: list[tuple[str, str]] = []
