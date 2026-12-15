@@ -1,14 +1,13 @@
 import asyncio
-import uuid
 
 from sqlmodel import select
 
 from app.core.db import async_session
-from app.core.exceptions import NotFoundError
-from app.indicator.models import Indicator, IndicatorStatus
-from app.project.models import Project
+from app.indicator.models import Indicator
+from app.indicator.service import ensure_project_indicators
+from app.project.models import Level, Project
 
-PROJECT_ID = uuid.UUID("171e24b9-9ddd-438c-bddb-9e8a04515751")
+LEVEL = Level.doctorate
 
 INDICATORS: list[tuple[str, str]] = [
     (
@@ -172,12 +171,8 @@ INDICATORS: list[tuple[str, str]] = [
 
 async def seed() -> None:
     async with async_session() as session:
-        project = await session.get(Project, PROJECT_ID)
-        if project is None:
-            raise NotFoundError("Project not found")
-
         existing = await session.exec(
-            select(Indicator.code).where(Indicator.project_id == PROJECT_ID)
+            select(Indicator.code).where(Indicator.level == LEVEL)
         )
         existing_codes = set(existing.all())
 
@@ -186,29 +181,20 @@ async def seed() -> None:
             if code in existing_codes:
                 continue
             session.add(
-                Indicator(
-                    project_id=PROJECT_ID,
-                    code=code,
-                    title=title,
-                    position=position,
-                    status=IndicatorStatus.empty,
-                )
+                Indicator(level=LEVEL, code=code, title=title, position=position)
             )
             created += 1
-
         await session.commit()
 
-        result = await session.exec(
-            select(Indicator)
-            .where(Indicator.project_id == PROJECT_ID)
-            .order_by(Indicator.position)
-        )
-        rows = result.all()
+        projects = await session.exec(select(Project).where(Project.level == LEVEL))
+        level_projects = projects.all()
+        for project in level_projects:
+            await ensure_project_indicators(session, project)
+        await session.commit()
 
-        print(f"Project {PROJECT_ID}: {project.name}")
-        print(f"Inserted {created} indicator(s); total now {len(rows)}.")
-        for indicator in rows:
-            print(f"  {indicator.position:>2}. {indicator.code} [{indicator.status.value}] {indicator.title[:60]}")
+        total = await session.exec(select(Indicator).where(Indicator.level == LEVEL))
+        print(f"Inserted {created} {LEVEL.value} indicator(s); catalog size {len(total.all())}.")
+        print(f"Initialized indicators for {len(level_projects)} {LEVEL.value} project(s).")
 
 
 def main() -> None:

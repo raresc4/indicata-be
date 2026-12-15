@@ -22,7 +22,9 @@ class Job(SQLModel, table=True):
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     project_id: uuid.UUID = Field(foreign_key="project.id")
-    indicator_id: uuid.UUID | None = Field(default=None, foreign_key="indicator.id")
+    project_indicator_id: uuid.UUID | None = Field(
+        default=None, foreign_key="projectindicator.id"
+    )
     type: JobType
     status: JobStatus
     error: str | None = Field(default=None)

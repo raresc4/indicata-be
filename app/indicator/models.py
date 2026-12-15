@@ -4,6 +4,8 @@ from enum import Enum
 
 from sqlmodel import Field, SQLModel, UniqueConstraint
 
+from app.project.models import Level
+
 
 class IndicatorStatus(str, Enum):
     empty = "empty"
@@ -20,22 +22,31 @@ class VersionOrigin(str, Enum):
 
 class Indicator(SQLModel, table=True):
     __tablename__ = "indicator"
-    __table_args__ = (UniqueConstraint("project_id", "code"),)
+    __table_args__ = (UniqueConstraint("level", "code"),)
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    project_id: uuid.UUID = Field(foreign_key="project.id", index=True)
+    level: Level = Field(index=True)
     code: str
     title: str
     position: int
-    status: IndicatorStatus
+
+
+class ProjectIndicator(SQLModel, table=True):
+    __tablename__ = "projectindicator"
+    __table_args__ = (UniqueConstraint("project_id", "indicator_id"),)
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    project_id: uuid.UUID = Field(foreign_key="project.id", index=True)
+    indicator_id: uuid.UUID = Field(foreign_key="indicator.id", index=True)
+    status: IndicatorStatus = Field(default=IndicatorStatus.empty)
 
 
 class IndicatorVersion(SQLModel, table=True):
     __tablename__ = "indicatorversion"
-    __table_args__ = (UniqueConstraint("indicator_id", "version_number"),)
+    __table_args__ = (UniqueConstraint("project_indicator_id", "version_number"),)
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    indicator_id: uuid.UUID = Field(foreign_key="indicator.id")
+    project_indicator_id: uuid.UUID = Field(foreign_key="projectindicator.id")
     version_number: int
     content: str
     origin: VersionOrigin

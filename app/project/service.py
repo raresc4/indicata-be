@@ -1,6 +1,7 @@
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.core.exceptions import NotFoundError
+from app.indicator.service import ensure_project_indicators
 from app.project.models import Project, University
 from app.project.schemas import ProjectCreateDto
 from app.auth.models import User
@@ -21,6 +22,7 @@ async def create_project(session: AsyncSession, current_user: User, data: Projec
         university_url=data.university_url,
     )
     session.add(project)
+    await ensure_project_indicators(session, project)
     await session.commit()
     await session.refresh(project)
     return project

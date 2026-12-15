@@ -7,6 +7,7 @@ from app.indicator.models import (
     Indicator,
     IndicatorVersion,
     IndicatorVersionSource,
+    ProjectIndicator,
 )
 from app.job.models import Job
 
@@ -17,6 +18,7 @@ __all__ = [
     "University",
     "Document",
     "Indicator",
+    "ProjectIndicator",
     "IndicatorVersion",
     "IndicatorVersionSource",
     "Job",

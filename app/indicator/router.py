@@ -23,10 +23,10 @@ from app.indicator.service import (
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
-router = APIRouter(prefix="/indicators", tags=["indicators"])
+router = APIRouter(prefix="/projects/{project_id}/indicators", tags=["indicators"])
 
 
-@router.get("/fromProjectId/{project_id}", response_model=list[IndicatorResponseDto])
+@router.get("", response_model=list[IndicatorResponseDto])
 async def get_indicators_from_project(
     project_id: uuid.UUID, session: SessionDep, current_user: CurrentUserDep
 ):
@@ -35,9 +35,12 @@ async def get_indicators_from_project(
 
 @router.get("/{indicator_id}", response_model=IndicatorDetailDto)
 async def get_indicator(
-    indicator_id: uuid.UUID, session: SessionDep, current_user: CurrentUserDep
+    project_id: uuid.UUID,
+    indicator_id: uuid.UUID,
+    session: SessionDep,
+    current_user: CurrentUserDep,
 ):
-    return await get_indicator_detail(session, current_user, indicator_id)
+    return await get_indicator_detail(session, current_user, project_id, indicator_id)
 
 
 @router.get(
@@ -45,25 +48,27 @@ async def get_indicator(
     response_model=IndicatorVersionCurrentDto,
 )
 async def get_version(
+    project_id: uuid.UUID,
     indicator_id: uuid.UUID,
     version_id: uuid.UUID,
     session: SessionDep,
     current_user: CurrentUserDep,
 ):
     return await get_indicator_version(
-        session, current_user, indicator_id, version_id
+        session, current_user, project_id, indicator_id, version_id
     )
 
 
 @router.post("/{indicator_id}/versions", response_model=IndicatorDetailDto)
 async def create_version(
+    project_id: uuid.UUID,
     indicator_id: uuid.UUID,
     body: IndicatorVersionUpdateDto,
     session: SessionDep,
     current_user: CurrentUserDep,
 ):
     return await create_indicator_version(
-        session, current_user, indicator_id, body.content
+        session, current_user, project_id, indicator_id, body.content
     )
 
 
@@ -72,6 +77,7 @@ async def create_version(
     response_model=IndicatorDetailDto,
 )
 async def save_version(
+    project_id: uuid.UUID,
     indicator_id: uuid.UUID,
     version_id: uuid.UUID,
     body: IndicatorVersionUpdateDto,
@@ -79,12 +85,15 @@ async def save_version(
     current_user: CurrentUserDep,
 ):
     return await save_indicator_version(
-        session, current_user, indicator_id, version_id, body.content
+        session, current_user, project_id, indicator_id, version_id, body.content
     )
 
 
 @router.post("/{indicator_id}/generate", response_model=IndicatorDetailDto)
 async def generate(
-    indicator_id: uuid.UUID, session: SessionDep, current_user: CurrentUserDep
+    project_id: uuid.UUID,
+    indicator_id: uuid.UUID,
+    session: SessionDep,
+    current_user: CurrentUserDep,
 ):
-    return await generate_indicator(session, current_user, indicator_id)
+    return await generate_indicator(session, current_user, project_id, indicator_id)
