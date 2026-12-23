@@ -4,10 +4,9 @@ from pathlib import Path
 from app.core.exceptions import NotFoundError
 from app.core.text import normalize_text
 
-_PROJECT_ROOT = Path(__file__).resolve().parents[2]
-_DOCS_DIR = _PROJECT_ROOT / "docs"
-_TEMPLATE_PATH = _DOCS_DIR / "template_DSUD.md"
-_PROMPT_PATH = _DOCS_DIR / "indicator_prompt_DSUD.md"
+_TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+_TEMPLATE_PATH = _TEMPLATES_DIR / "template_DSUD.md"
+_PROMPT_PATH = _TEMPLATES_DIR / "indicator_prompt_DSUD.md"
 TITLE_QUERY_MAX_CHARS = 600
 PLACEHOLDER = re.compile(r"\[[^\]]*\]")
 MIN_QUERY_CHARS = 9
