@@ -2,7 +2,7 @@ from sqlmodel import SQLModel
 
 from app.auth.models import User
 from app.project.models import Project, University
-from app.document.models import Document
+from app.document.models import Document, DocumentChunk
 from app.indicator.models import (
     Indicator,
     IndicatorVersion,
@@ -17,6 +17,7 @@ __all__ = [
     "Project",
     "University",
     "Document",
+    "DocumentChunk",
     "Indicator",
     "ProjectIndicator",
     "IndicatorVersion",

@@ -22,6 +22,16 @@ class ConflictError(AppException):
     code = "CONFLICT"
 
 
+class InvalidInputError(AppException):
+    status_code = 422
+    code = "INVALID_INPUT"
+
+
+class PayloadTooLargeError(AppException):
+    status_code = 413
+    code = "PAYLOAD_TOO_LARGE"
+
+
 class ProviderError(AppException):
     status_code = 502
     code = "PROVIDER_ERROR"

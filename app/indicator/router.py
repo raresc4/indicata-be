@@ -6,6 +6,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.auth.dependencies import CurrentUserDep
 from app.core.db import get_session
+from app.llm.embeddings import Embedder, select_embedder
 from app.indicator.schemas import (
     IndicatorDetailDto,
     IndicatorResponseDto,
@@ -22,6 +23,7 @@ from app.indicator.service import (
 )
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
+EmbedderDep = Annotated[Embedder, Depends(select_embedder)]
 
 router = APIRouter(prefix="/projects/{project_id}/indicators", tags=["indicators"])
 
@@ -94,6 +96,7 @@ async def generate(
     project_id: uuid.UUID,
     indicator_id: uuid.UUID,
     session: SessionDep,
+    embedder: EmbedderDep,
     current_user: CurrentUserDep,
 ):
-    return await generate_indicator(session, current_user, project_id, indicator_id)
+    return await generate_indicator(session, embedder, current_user, project_id, indicator_id)

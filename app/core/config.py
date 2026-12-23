@@ -65,6 +65,32 @@ class Settings(BaseSettings):
         description="Stream canned text from the fake provider instead of calling a real model.",
     )
 
+    ollama_base_url: str = Field(
+        default="http://localhost:11434",
+        description="Base URL of the Ollama server that computes embeddings.",
+    )
+    embedding_model: str = Field(
+        default="bge-m3",
+        description="Embedding model served by Ollama; it must produce 1024-dimension vectors.",
+    )
+    embedding_use_fake: bool = Field(
+        default=False,
+        description="Use deterministic fake embeddings instead of calling Ollama.",
+    )
+
+    rag_chunk_budget: int = Field(
+        default=80,
+        description="Number of document chunks placed in an indicator generation prompt.",
+    )
+    max_upload_bytes: int = Field(
+        default=50 * 1024 * 1024,
+        description="Largest accepted document upload, in bytes.",
+    )
+    max_pdf_pages: int = Field(
+        default=400,
+        description="Largest accepted PDF, in pages; bounds OCR time.",
+    )
+
     host: str = Field(default="127.0.0.1", description="Bind host.")
     port: int = Field(default=8000, description="Bind port.")
 

@@ -13,4 +13,8 @@ async_session = async_sessionmaker(
 async def get_session():
     async with async_session() as session:
         yield session
-        
+
+
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    return async_session
+

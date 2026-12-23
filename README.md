@@ -1,49 +1,74 @@
 # server
 
-A basic FastAPI project managed with [uv](https://docs.astral.sh/uv/), with
-typed settings and secrets loaded from a `.env` file via `pydantic-settings`.
+FastAPI backend for Indicata. It generates internal evaluation indicators from
+the documents a user uploads to a project: PDFs are chunked, embedded and stored
+in Postgres (pgvector), and each indicator is written by an LLM from the most
+relevant chunks. See `AGENTS.md` for the architecture and conventions.
 
 ## Requirements
 
-- [uv](https://docs.astral.sh/uv/) (Python package & project manager)
-- Python 3.12+ (uv will fetch it automatically if needed)
+- [uv](https://docs.astral.sh/uv/) (Python 3.12+ is fetched automatically)
+- Docker, for Postgres (with pgvector) and MinIO
+- [Ollama](https://ollama.com) with the embedding model: `ollama pull bge-m3`
+- For scanned PDFs: `sudo apt install tesseract-ocr tesseract-ocr-ron`
+- For real generation: an opencode server reachable at `OPENCODE_BASE_URL`
+  (set `LLM_USE_FAKE=false` and the `OPENCODE_*` and `LLM_*` values)
 
 ## Setup
 
 ```bash
-# Install dependencies into a local virtual environment
 uv sync
-
-# Create your local env file from the template and edit the secrets
 cp .env.example .env
+docker compose up -d postgres minio
+```
+
+Add `DATABASE_URL` to `.env` (a `postgresql+asyncpg://` URL matching
+`compose.yml`), then create the schema and load the doctorate indicator catalog:
+
+```bash
+uv run alembic upgrade head
+uv run python -m app.core.seed_indicators
 ```
 
 ## Running
 
 ```bash
-# Option 1: the project script (reads HOST/PORT/DEBUG from .env)
 uv run server
-
-# Option 2: FastAPI dev server with autoreload
-uv run fastapi dev src/server/app.py
-
-# Option 3: uvicorn directly
-uv run uvicorn server.app:app --reload
+# or
+uv run uvicorn app.main:app --reload
 ```
 
-The API is then available at http://127.0.0.1:8000 and interactive docs at
+The API is at http://127.0.0.1:8000 and interactive docs at
 http://127.0.0.1:8000/docs.
 
-## Endpoints
+## Tests
 
-| Method | Path      | Description                                 |
-| ------ | --------- | ------------------------------------------- |
-| GET    | `/`       | Welcome message                             |
-| GET    | `/health` | Health check + current environment          |
-| GET    | `/config` | Non-sensitive config (secrets as booleans)  |
+```bash
+uv run pytest -q
+```
 
-## Configuration & secrets
+Tests run against a separate `<database>_test` database that is created
+automatically; Postgres must be running. Tests that need Ollama or Tesseract
+skip themselves when those are not available.
 
-All settings live in `src/server/config.py` (`Settings`). Values are read from
-environment variables and the `.env` file. The `.env` file is gitignored —
-only `.env.example` is committed. Never put real secrets in `.env.example`.
+## Main endpoints
+
+| Method | Path                                                      | Description                                  |
+| ------ | --------------------------------------------------------- | -------------------------------------------- |
+| GET    | `/health`                                                 | Health check                                 |
+| POST   | `/projects`                                               | Create a project and its indicators          |
+| POST   | `/projects/{project_id}/documents`                        | Upload a PDF (processed in the background)   |
+| GET    | `/projects/{project_id}/documents`                        | List documents with status and chunk count   |
+| GET    | `/projects/{project_id}/documents/{document_id}`          | Document status                              |
+| DELETE | `/projects/{project_id}/documents/{document_id}`          | Delete a document and its chunks             |
+| GET    | `/projects/{project_id}/indicators`                       | List the project's indicators                |
+| POST   | `/projects/{project_id}/indicators/{indicator_id}/generate` | Generate a new version from the documents  |
+
+Generation returns 409 until the project has at least one document with status
+`processed`.
+
+## Configuration
+
+Settings are read from environment variables and `.env` through
+`app/core/config.py`. `.env` is gitignored; only `.env.example` is committed.
+Never put real secrets in `.env.example`.

@@ -4,11 +4,12 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.auth.models import User
-from app.core.exceptions import ForbiddenError, NotFoundError, ProviderError
+from app.core.exceptions import NotFoundError, ProviderError
 from app.indicator.models import (
     Indicator,
     IndicatorStatus,
     IndicatorVersion,
+    IndicatorVersionSource,
     ProjectIndicator,
     VersionOrigin,
 )
@@ -18,8 +19,15 @@ from app.indicator.schemas import (
     IndicatorVersionCurrentDto,
     IndicatorVersionSummaryDto,
 )
-from app.llm.service import collapse_indicator_content
+from app.document.retrieval import RetrievedChunk, retrieve_chunks
+from app.document.service import require_processed_documents
+from app.llm.embeddings import Embedder
+from app.llm.service import build_indicator_prompt, generate_text
+from app.llm.template import build_retrieval_queries
+from app.project.access import load_owned_project
 from app.project.models import Project
+
+SOURCE_EXCERPT_CHARS = 500
 
 
 async def ensure_project_indicators(session: AsyncSession, project: Project) -> None:
@@ -40,24 +48,13 @@ async def ensure_project_indicators(session: AsyncSession, project: Project) -> 
             )
 
 
-async def _load_owned_project(
-    session: AsyncSession, current_user: User, project_id: uuid.UUID
-) -> Project:
-    project = await session.get(Project, project_id)
-    if project is None:
-        raise NotFoundError("Project not found")
-    if project.user_id != current_user.id:
-        raise ForbiddenError("You do not have access to this project")
-    return project
-
-
 async def _load_project_indicator(
     session: AsyncSession,
     current_user: User,
     project_id: uuid.UUID,
     indicator_id: uuid.UUID,
 ) -> tuple[ProjectIndicator, Indicator]:
-    project = await _load_owned_project(session, current_user, project_id)
+    project = await load_owned_project(session, current_user, project_id)
 
     result = await session.exec(
         select(ProjectIndicator, Indicator)
@@ -85,7 +82,7 @@ async def _load_version(
 async def list_project_indicators(
     session: AsyncSession, current_user: User, project_id: uuid.UUID
 ) -> list[IndicatorResponseDto]:
-    project = await _load_owned_project(session, current_user, project_id)
+    project = await load_owned_project(session, current_user, project_id)
 
     result = await session.exec(
         select(ProjectIndicator, Indicator)
@@ -238,6 +235,7 @@ async def _next_version_number(
 
 async def generate_indicator(
     session: AsyncSession,
+    embedder: Embedder,
     current_user: User,
     project_id: uuid.UUID,
     indicator_id: uuid.UUID,
@@ -245,13 +243,16 @@ async def generate_indicator(
     project_indicator, indicator = await _load_project_indicator(
         session, current_user, project_id, indicator_id
     )
+    queries = build_retrieval_queries(indicator.code)
+    await require_processed_documents(session, project_id)
 
     project_indicator.status = IndicatorStatus.generating
     session.add(project_indicator)
     await session.commit()
 
     try:
-        content = await collapse_indicator_content(indicator.code)
+        chunks = await retrieve_chunks(session, embedder, project_id, queries)
+        content = await generate_text(build_indicator_prompt(indicator.code, chunks))
     except ProviderError:
         project_indicator.status = IndicatorStatus.failed
         session.add(project_indicator)
@@ -265,9 +266,26 @@ async def generate_indicator(
         origin=VersionOrigin.generated,
     )
     session.add(version)
+    session.add_all(version_sources(version.id, chunks))
 
     project_indicator.status = IndicatorStatus.ready
     session.add(project_indicator)
     await session.commit()
 
     return await get_indicator_detail(session, current_user, project_id, indicator_id)
+
+
+def version_sources(
+    version_id: uuid.UUID, chunks: list[RetrievedChunk]
+) -> list[IndicatorVersionSource]:
+    first_chunk: dict[uuid.UUID, RetrievedChunk] = {}
+    for chunk in chunks:
+        first_chunk.setdefault(chunk.document_id, chunk)
+    return [
+        IndicatorVersionSource(
+            version_id=version_id,
+            document_id=document_id,
+            excerpt=chunk.content[:SOURCE_EXCERPT_CHARS],
+        )
+        for document_id, chunk in first_chunk.items()
+    ]

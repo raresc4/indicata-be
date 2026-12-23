@@ -7,7 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import Settings, get_settings
 from app.core.error_handlers import register_exception_handlers
 from app.auth.router import router as auth_router
-from app.core.storage import ensure_templates_bucket
+from app.core.storage import ensure_documents_bucket, ensure_templates_bucket
+from app.core.db import async_session
+from app.document.ingestion import fail_interrupted_documents
+from app.document.router import router as document_router
 from app.indicator.router import router as indicator_router
 from app.project.router import router as project_router
 
@@ -17,6 +20,8 @@ SettingsDep = Annotated[Settings, Depends(get_settings)]
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await ensure_templates_bucket()
+    await ensure_documents_bucket()
+    await fail_interrupted_documents(async_session)
     yield
 
 
@@ -42,6 +47,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(project_router)
     app.include_router(indicator_router)
+    app.include_router(document_router)
 
     @app.get("/")
     def read_root() -> dict[str, str]:

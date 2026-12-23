@@ -1,36 +1,38 @@
-from collections.abc import AsyncIterator
+from itertools import groupby
 
 from app.core.config import get_settings
+from app.document.retrieval import RetrievedChunk
 from app.llm.provider import FakeProvider, LLMProvider, OpencodeProvider
-from app.llm.sources import (
-    normalize_indicator_code,
-    read_indicator_block,
-    read_indicator_sources,
-    read_prompt_template,
+from app.llm.template import read_indicator_block, read_prompt_template
+
+SOURCES_INTRODUCTION = (
+    "Mai jos sunt fragmente selectate din documentele instituției, "
+    "cu titlul documentului și pagina."
 )
 
 
-def _format_sources(documents: list[tuple[str, str]]) -> str:
-    sections = [
-        f"### DOCUMENT: {name}\n\n{content}" for name, content in documents
-    ]
-    return "\n\n".join(sections)
+def format_sources(chunks: list[RetrievedChunk]) -> str:
+    documents: list[str] = []
+    for _, group in groupby(chunks, key=lambda chunk: chunk.document_id):
+        items = list(group)
+        header = f"### DOCUMENT: {items[0].document_title}"
+        if items[0].source_url:
+            header = f"{header}\nURL: {items[0].source_url}"
+        body = "\n\n".join(f"[pag. {item.page}] {item.content}" for item in items)
+        documents.append(f"{header}\n\n{body}")
+    return "\n\n".join(documents)
 
 
-def build_indicator_prompt(indicator_name: str) -> str:
-    code = normalize_indicator_code(indicator_name)
-    prompt_template = read_prompt_template()
-    indicator_block = read_indicator_block(code)
-    sources = read_indicator_sources(code)
-
+def build_indicator_prompt(indicator_code: str, chunks: list[RetrievedChunk]) -> str:
     return (
-        f"{prompt_template}\n\n"
+        f"{read_prompt_template()}\n\n"
         "---\n\n"
         "# BLOCUL DE ȘABLON AL INDICATORULUI\n\n"
-        f"{indicator_block}\n\n"
+        f"{read_indicator_block(indicator_code)}\n\n"
         "---\n\n"
         "# DOCUMENTELE NECESARE ACESTUI INDICATOR\n\n"
-        f"{_format_sources(sources)}\n"
+        f"{SOURCES_INTRODUCTION}\n\n"
+        f"{format_sources(chunks)}\n"
     )
 
 
@@ -47,13 +49,6 @@ def _select_provider() -> LLMProvider:
     )
 
 
-async def generate_indicator_content(indicator_name: str) -> AsyncIterator[str]:
-    prompt = build_indicator_prompt(indicator_name)
+async def generate_text(prompt: str) -> str:
     provider = _select_provider()
-    async for chunk in provider.stream(prompt):
-        yield chunk
-
-
-async def collapse_indicator_content(indicator_name: str) -> str:
-    chunks = [chunk async for chunk in generate_indicator_content(indicator_name)]
-    return "".join(chunks)
+    return "".join([chunk async for chunk in provider.stream(prompt)])
