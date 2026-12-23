@@ -16,9 +16,11 @@ from app.indicator.models import (
 from app.indicator.schemas import (
     IndicatorDetailDto,
     IndicatorResponseDto,
+    IndicatorSourceDto,
     IndicatorVersionCurrentDto,
     IndicatorVersionSummaryDto,
 )
+from app.document.models import Document
 from app.document.retrieval import RetrievedChunk, retrieve_chunks
 from app.document.service import require_processed_documents
 from app.llm.embeddings import Embedder
@@ -28,6 +30,7 @@ from app.project.access import load_owned_project
 from app.project.models import Project
 
 SOURCE_EXCERPT_CHARS = 500
+UNTITLED_DOCUMENT = "Untitled document"
 
 
 async def ensure_project_indicators(session: AsyncSession, project: Project) -> None:
@@ -79,6 +82,40 @@ async def _load_version(
     return version
 
 
+async def _version_sources(
+    session: AsyncSession, version_id: uuid.UUID
+) -> list[IndicatorSourceDto]:
+    result = await session.exec(
+        select(IndicatorVersionSource, Document)
+        .join(Document, Document.id == IndicatorVersionSource.document_id)
+        .where(IndicatorVersionSource.version_id == version_id)
+        .order_by(Document.title, Document.id)
+    )
+    return [
+        IndicatorSourceDto(
+            document_id=document.id,
+            title=document.title or document.filename or UNTITLED_DOCUMENT,
+            source_type=document.source_type,
+            source_url=document.source_url,
+            excerpt=source.excerpt,
+        )
+        for source, document in result.all()
+    ]
+
+
+async def _version_dto(
+    session: AsyncSession, version: IndicatorVersion
+) -> IndicatorVersionCurrentDto:
+    return IndicatorVersionCurrentDto(
+        id=version.id,
+        version_number=version.version_number,
+        origin=version.origin,
+        created_at=version.created_at,
+        content=version.content,
+        sources=await _version_sources(session, version.id),
+    )
+
+
 async def list_project_indicators(
     session: AsyncSession, current_user: User, project_id: uuid.UUID
 ) -> list[IndicatorResponseDto]:
@@ -120,17 +157,7 @@ async def get_indicator_detail(
     versions = result.all()
 
     current = versions[-1] if versions else None
-    current_version = (
-        IndicatorVersionCurrentDto(
-            id=current.id,
-            version_number=current.version_number,
-            origin=current.origin,
-            created_at=current.created_at,
-            content=current.content,
-        )
-        if current is not None
-        else None
-    )
+    current_version = await _version_dto(session, current) if current is not None else None
 
     return IndicatorDetailDto(
         id=indicator.id,
@@ -163,13 +190,7 @@ async def get_indicator_version(
     )
     version = await _load_version(session, project_indicator, version_id)
 
-    return IndicatorVersionCurrentDto(
-        id=version.id,
-        version_number=version.version_number,
-        origin=version.origin,
-        created_at=version.created_at,
-        content=version.content,
-    )
+    return await _version_dto(session, version)
 
 
 async def save_indicator_version(

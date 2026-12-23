@@ -87,7 +87,7 @@ class Settings(BaseSettings):
         description="Largest accepted document upload, in bytes.",
     )
     max_pdf_pages: int = Field(
-        default=400,
+        default=1000,
         description="Largest accepted PDF, in pages; bounds OCR time.",
     )
 

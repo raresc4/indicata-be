@@ -22,6 +22,7 @@ from app.core.exceptions import (
 from app.core.storage import DOCUMENTS_BUCKET, ObjectStore
 from app.document.models import Document, DocumentChunk, DocumentStatus, SourceType
 from app.document.schemas import DocumentResponseDto
+from app.indicator.models import IndicatorVersionSource
 from app.project.access import load_owned_project
 
 log = logging.getLogger(__name__)
@@ -151,11 +152,26 @@ async def delete_document(
     document_id: uuid.UUID,
 ) -> None:
     document = await load_project_document(session, current_user, project_id, document_id)
+    await reject_if_cited(session, document.id)
     storage_path = document.storage_path
     await session.delete(document)
     await session.commit()
     if storage_path:
         await discard_object(store, storage_path)
+
+
+async def reject_if_cited(session: AsyncSession, document_id: uuid.UUID) -> None:
+    result = await session.exec(
+        select(func.count(IndicatorVersionSource.version_id)).where(
+            IndicatorVersionSource.document_id == document_id
+        )
+    )
+    cited_by = result.one()
+    if cited_by > 0:
+        noun = "indicator version" if cited_by == 1 else "indicator versions"
+        raise ConflictError(
+            f"This document is cited by {cited_by} {noun} and cannot be deleted"
+        )
 
 
 async def require_processed_documents(session: AsyncSession, project_id: uuid.UUID) -> None:

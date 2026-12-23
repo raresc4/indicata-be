@@ -3,6 +3,7 @@ from datetime import datetime
 
 from sqlmodel import SQLModel
 
+from app.document.models import SourceType
 from app.indicator.models import IndicatorStatus, VersionOrigin
 
 
@@ -21,12 +22,21 @@ class IndicatorVersionSummaryDto(SQLModel):
     created_at: datetime
 
 
+class IndicatorSourceDto(SQLModel):
+    document_id: uuid.UUID
+    title: str
+    source_type: SourceType
+    source_url: str | None
+    excerpt: str | None
+
+
 class IndicatorVersionCurrentDto(SQLModel):
     id: uuid.UUID
     version_number: int
     origin: VersionOrigin
     created_at: datetime
     content: str
+    sources: list[IndicatorSourceDto]
 
 
 class IndicatorVersionUpdateDto(SQLModel):
