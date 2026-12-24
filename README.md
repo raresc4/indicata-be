@@ -59,6 +59,9 @@ skip themselves when those are not available.
 | ------ | --------------------------------------------------------- | -------------------------------------------- |
 | GET    | `/health`                                                 | Health check                                 |
 | POST   | `/projects`                                               | Create a project and its indicators          |
+| GET    | `/projects`                                               | List your projects with progress summaries   |
+| GET    | `/projects/{project_id}`                                  | One project's summary                        |
+| DELETE | `/projects/{project_id}`                                  | Delete a project with all its data           |
 | POST   | `/projects/{project_id}/documents`                        | Upload a PDF (processed in the background)   |
 | GET    | `/projects/{project_id}/documents`                        | List documents with status and chunk count   |
 | GET    | `/projects/{project_id}/documents/{document_id}`          | Document status                              |
