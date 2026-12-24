@@ -23,10 +23,12 @@ docker compose up -d postgres minio
 ```
 
 Add `DATABASE_URL` to `.env` (a `postgresql+asyncpg://` URL matching
-`compose.yml`), then create the schema and load the doctorate indicator catalog:
+`compose.yml`), then create the schema, load the universities and load the
+doctorate indicator catalog:
 
 ```bash
 uv run alembic upgrade head
+uv run python -m app.core.seed_universities
 uv run python -m app.core.seed_indicators
 ```
 
