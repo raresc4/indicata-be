@@ -35,3 +35,7 @@ class PayloadTooLargeError(AppException):
 class ProviderError(AppException):
     status_code = 502
     code = "PROVIDER_ERROR"
+
+
+class ProviderQuotaError(ProviderError):
+    code = "PROVIDER_QUOTA"

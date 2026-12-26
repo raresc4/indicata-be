@@ -12,6 +12,8 @@ from app.core.db import async_session
 from app.document.ingestion import fail_interrupted_documents
 from app.document.router import router as document_router
 from app.indicator.router import router as indicator_router
+from app.job.router import router as job_router
+from app.job.service import fail_interrupted_jobs
 from app.project.router import router as project_router
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -22,6 +24,7 @@ async def lifespan(app: FastAPI):
     await ensure_templates_bucket()
     await ensure_documents_bucket()
     await fail_interrupted_documents(async_session)
+    await fail_interrupted_jobs(async_session)
     yield
 
 
@@ -46,6 +49,7 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
     app.include_router(auth_router)
     app.include_router(project_router)
+    app.include_router(job_router)
     app.include_router(indicator_router)
     app.include_router(document_router)
 

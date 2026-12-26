@@ -267,13 +267,31 @@ async def generate_indicator(
     queries = build_retrieval_queries(indicator.code)
     await require_processed_documents(session, project_id)
 
+    await generate_indicator_version(
+        session, embedder, project_indicator, indicator, queries
+    )
+
+    return await get_indicator_detail(session, current_user, project_id, indicator_id)
+
+
+async def generate_indicator_version(
+    session: AsyncSession,
+    embedder: Embedder,
+    project_indicator: ProjectIndicator,
+    indicator: Indicator,
+    queries: list[str],
+) -> IndicatorVersion:
     project_indicator.status = IndicatorStatus.generating
     session.add(project_indicator)
     await session.commit()
 
     try:
-        chunks = await retrieve_chunks(session, embedder, project_id, queries)
+        chunks = await retrieve_chunks(
+            session, embedder, project_indicator.project_id, queries
+        )
         content = await generate_text(build_indicator_prompt(indicator.code, chunks))
+        if not content.strip():
+            raise ProviderError("The language model returned an empty reply")
     except ProviderError:
         project_indicator.status = IndicatorStatus.failed
         session.add(project_indicator)
@@ -292,8 +310,7 @@ async def generate_indicator(
     project_indicator.status = IndicatorStatus.ready
     session.add(project_indicator)
     await session.commit()
-
-    return await get_indicator_detail(session, current_user, project_id, indicator_id)
+    return version
 
 
 def version_sources(

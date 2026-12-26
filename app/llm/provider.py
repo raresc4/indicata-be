@@ -4,11 +4,20 @@ from typing import Protocol
 
 import httpx
 
-from app.core.exceptions import ProviderError
+from app.core.exceptions import ProviderError, ProviderQuotaError
+
+QUOTA_ERROR_TYPE = "provider.quota"
 
 
 class LLMProvider(Protocol):
     def stream(self, prompt: str) -> AsyncIterator[str]: ...
+
+
+def reply_error(error: dict) -> ProviderError:
+    detail = error.get("message") or error.get("type") or "unknown error"
+    if error.get("type") == QUOTA_ERROR_TYPE:
+        return ProviderQuotaError(f"Language model quota exceeded: {detail}")
+    return ProviderError(f"The language model returned an error: {detail}")
 
 
 _FAKE_CHUNKS = [
@@ -95,7 +104,7 @@ class OpencodeProvider:
         while asyncio.get_event_loop().time() < deadline:
             message = await self._latest_completed_assistant(client, session_id)
             if message is not None:
-                return self._extract_text(message)
+                return self._reply_text(message)
             await asyncio.sleep(self._poll_interval)
         raise ProviderError("Timed out waiting for opencode reply")
 
@@ -116,6 +125,13 @@ class OpencodeProvider:
             if message.get("time", {}).get("completed") is not None:
                 return message
         return None
+
+    @classmethod
+    def _reply_text(cls, message: dict) -> str:
+        error = message.get("error")
+        if error is not None or message.get("finish") == "error":
+            raise reply_error(error or {})
+        return cls._extract_text(message)
 
     @staticmethod
     def _extract_text(message: dict) -> str:

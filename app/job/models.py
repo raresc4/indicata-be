@@ -25,6 +25,7 @@ class Job(SQLModel, table=True):
     project_indicator_id: uuid.UUID | None = Field(
         default=None, foreign_key="projectindicator.id"
     )
+    batch_id: uuid.UUID | None = Field(default=None, index=True)
     type: JobType
     status: JobStatus
     error: str | None = Field(default=None)

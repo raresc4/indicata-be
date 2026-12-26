@@ -86,6 +86,10 @@ class Settings(BaseSettings):
         default=50 * 1024 * 1024,
         description="Largest accepted document upload, in bytes.",
     )
+    generation_events_poll_seconds: float = Field(
+        default=1.0,
+        description="Seconds between database checks while streaming generation progress.",
+    )
     max_pdf_pages: int = Field(
         default=1000,
         description="Largest accepted PDF, in pages; bounds OCR time.",
